@@ -240,6 +240,59 @@ mod tests {
     }
 
     #[test]
+    fn test_node_gpu_parsing_with_mig() {
+        let mut node = create_test_node(vec!["MIXED"]);
+        node.gres.total = "gpu:b200:6(S:0-1),gpu:1g.45g:7,gpu:1g.23gb:4".to_string();
+        node.gres.used =
+            "gpu:b200:2(IDX:0-1),gpu:1g.45g:3(IDX:0-2),gpu:1g.23gb:1(IDX:0)".to_string();
+
+        let gpu_info = node.gpu_info();
+        assert_eq!(gpu_info.total, 6);
+        assert_eq!(gpu_info.used, 2);
+        assert_eq!(gpu_info.gpu_type, "b200");
+
+        assert_eq!(gpu_info.mig.len(), 2);
+        assert_eq!(gpu_info.mig[0].mig_type, "1g.45g");
+        assert_eq!(gpu_info.mig[0].total, 7);
+        assert_eq!(gpu_info.mig[0].used, 3);
+        assert_eq!(gpu_info.mig[1].mig_type, "1g.23gb");
+        assert_eq!(gpu_info.mig[1].total, 4);
+        assert_eq!(gpu_info.mig[1].used, 1);
+
+        let total: u32 = gpu_info.mig.iter().map(|m| m.total).sum();
+        let used: u32 = gpu_info.mig.iter().map(|m| m.used).sum();
+        assert_eq!(total, 11);
+        assert_eq!(used, 4);
+    }
+
+    #[test]
+    fn test_node_gpu_parsing_single_mig() {
+        let mut node = create_test_node(vec!["MIXED"]);
+        node.gres.total = "gpu:b200:6(S:0-1),gpu:1g.45g:7".to_string();
+        node.gres.used = "gpu:b200:2(IDX:0-1),gpu:1g.45g:3(IDX:0-2)".to_string();
+
+        let gpu_info = node.gpu_info();
+        assert_eq!(gpu_info.total, 6);
+        assert_eq!(gpu_info.used, 2);
+        assert_eq!(gpu_info.mig.len(), 1);
+        assert_eq!(gpu_info.mig[0].mig_type, "1g.45g");
+        assert_eq!(gpu_info.mig[0].total, 7);
+        assert_eq!(gpu_info.mig[0].used, 3);
+    }
+
+    #[test]
+    fn test_node_gpu_parsing_no_mig() {
+        let mut node = create_test_node(vec!["IDLE"]);
+        node.gres.total = "gpu:l40s:4(S:0-1)".to_string();
+        node.gres.used = "gpu:l40s:0(IDX:N/A)".to_string();
+
+        let gpu_info = node.gpu_info();
+        assert_eq!(gpu_info.total, 4);
+        assert_eq!(gpu_info.gpu_type, "l40s");
+        assert!(!gpu_info.has_mig());
+    }
+
+    #[test]
     fn test_job_state_running() {
         let job = create_test_job(vec!["RUNNING"], "None");
         assert!(job.is_running());

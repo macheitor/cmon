@@ -217,24 +217,43 @@ pub fn format_memory_usage(node: &NodeInfo) -> String {
     }
 }
 
-/// Format GPU usage with coloring
+/// Format GPU usage with coloring, including MIG instances on separate lines
 pub fn format_gpu_usage(node: &NodeInfo) -> String {
     let gpu_info = node.gpu_info();
 
-    if gpu_info.total == 0 {
-        "-".white().to_string()
-    } else {
+    if gpu_info.total == 0 && !gpu_info.has_mig() {
+        return "-".white().to_string();
+    }
+
+    let mut lines = Vec::new();
+
+    if gpu_info.total > 0 {
         let gpu_type = gpu_info.gpu_type.to_lowercase();
         let usage = format!("{}/{} {}", gpu_info.used, gpu_info.total, gpu_type);
 
-        if gpu_info.used == 0 {
+        let colored = if gpu_info.used == 0 {
             usage.green().to_string()
         } else if gpu_info.used == gpu_info.total {
             usage.red().to_string()
         } else {
             usage.yellow().to_string()
-        }
+        };
+        lines.push(colored);
     }
+
+    for m in &gpu_info.mig {
+        let usage = format!("{}/{} {}", m.used, m.total, m.mig_type);
+        let colored = if m.used == 0 {
+            usage.green().to_string()
+        } else if m.used == m.total {
+            usage.red().to_string()
+        } else {
+            usage.yellow().to_string()
+        };
+        lines.push(colored);
+    }
+
+    lines.join("\n")
 }
 
 /// Format node reason with coloring

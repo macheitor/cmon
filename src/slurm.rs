@@ -332,7 +332,7 @@ pub struct PartitionGpuType {
 /// - `gpu:b200:6(S:0-1),gpu:1g.45g` -> `[("b200", 6), ("1g.45g", 1)]`
 /// - `gpu:a100:4` -> `[("a100", 4)]`
 /// - `(null)` or non-GPU strings -> `[]`
-fn parse_gres_gpu_types(gres_str: &str) -> Vec<(String, u32)> {
+pub(crate) fn parse_gres_gpu_types(gres_str: &str) -> Vec<(String, u32)> {
     let trimmed = gres_str.trim();
     if trimmed.is_empty() || trimmed == "(null)" {
         return Vec::new();
@@ -1134,7 +1134,6 @@ impl SlurmInterface {
 
         Ok(result)
     }
-
 }
 
 /// Shorten node names by removing a configurable prefix

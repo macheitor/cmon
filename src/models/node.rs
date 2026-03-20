@@ -135,12 +135,29 @@ impl ReasonInfo {
     }
 }
 
+/// A single MIG instance profile (e.g., "1g.45g" with 7 total, 3 used)
+#[derive(Debug, Clone)]
+pub struct MigEntry {
+    pub mig_type: String,
+    pub total: u32,
+    pub used: u32,
+}
+
 /// GPU information parsed from node GRES
 #[derive(Debug, Clone, Default)]
 pub struct GpuInfo {
     pub total: u32,
     pub used: u32,
     pub gpu_type: String,
+    pub mig: Vec<MigEntry>,
+}
+
+impl GpuInfo {
+    /// Whether this node has any MIG instances
+    #[must_use]
+    pub fn has_mig(&self) -> bool {
+        !self.mig.is_empty()
+    }
 }
 
 impl NodeInfo {
@@ -261,40 +278,42 @@ impl NodeInfo {
         }
     }
 
-    /// Parse GPU information from GRES string
+    /// Parse GPU information from GRES string.
+    ///
+    /// Classifies GRES entries as primary GPU or MIG based on the type name:
+    /// MIG types contain a dot (e.g., "1g.45g"), primary GPUs do not (e.g., "b200").
+    /// Multiple MIG profiles are supported (e.g., "1g.45g" and "1g.23gb").
     #[must_use]
     pub fn gpu_info(&self) -> GpuInfo {
-        let mut gpu_info = GpuInfo {
-            total: 0,
-            used: 0,
-            gpu_type: String::new(),
-        };
+        use crate::slurm::parse_gres_gpu_types;
 
-        // Parse total GPUs from format: "gpu:l40s:4(S:0-1)"
-        if self.gres.total.contains("gpu:")
-            && let Some(gpu_part) = self.gres.total.split("gpu:").nth(1)
-        {
-            let parts: Vec<&str> = gpu_part.split(':').collect();
-            if parts.len() >= 2 {
-                gpu_info.gpu_type = parts[0].to_string();
-                if let Ok(count) = parts[1].split('(').next().unwrap_or("0").parse::<u32>() {
-                    gpu_info.total = count;
+        let mut info = GpuInfo::default();
+
+        // Parse totals - classify by whether type contains '.' (MIG indicator)
+        for (gpu_type, count) in parse_gres_gpu_types(&self.gres.total) {
+            if gpu_type.contains('.') {
+                info.mig.push(MigEntry {
+                    mig_type: gpu_type,
+                    total: count,
+                    used: 0,
+                });
+            } else {
+                info.gpu_type = gpu_type;
+                info.total = count;
+            }
+        }
+
+        // Parse used counts, matching by type
+        for (gpu_type, count) in parse_gres_gpu_types(&self.gres.used) {
+            if gpu_type.contains('.') {
+                if let Some(entry) = info.mig.iter_mut().find(|m| m.mig_type == gpu_type) {
+                    entry.used = count;
                 }
+            } else {
+                info.used = count;
             }
         }
 
-        // Parse used GPUs from format: "gpu:l40s:3(IDX:0-2)"
-        if self.gres.used.contains("gpu:")
-            && let Some(gpu_part) = self.gres.used.split("gpu:").nth(1)
-        {
-            let parts: Vec<&str> = gpu_part.split(':').collect();
-            if parts.len() >= 2
-                && let Ok(count) = parts[1].split('(').next().unwrap_or("0").parse::<u32>()
-            {
-                gpu_info.used = count;
-            }
-        }
-
-        gpu_info
+        info
     }
 }
