@@ -69,9 +69,14 @@ pub fn truncate_path(path: &str, max_len: usize) -> String {
     if char_count <= max_len {
         path.to_string()
     } else if max_len <= 3 {
-        path.chars().skip(char_count.saturating_sub(max_len)).collect()
+        path.chars()
+            .skip(char_count.saturating_sub(max_len))
+            .collect()
     } else {
-        let suffix: String = path.chars().skip(char_count.saturating_sub(max_len - 3)).collect();
+        let suffix: String = path
+            .chars()
+            .skip(char_count.saturating_sub(max_len - 3))
+            .collect();
         format!("...{}", suffix)
     }
 }
@@ -247,8 +252,14 @@ mod tests {
 
     #[test]
     fn test_truncate_path() {
-        assert_eq!(truncate_path("/home/user/file.txt", 30), "/home/user/file.txt");
-        assert_eq!(truncate_path("/very/long/path/file.txt", 12), ".../file.txt");
+        assert_eq!(
+            truncate_path("/home/user/file.txt", 30),
+            "/home/user/file.txt"
+        );
+        assert_eq!(
+            truncate_path("/very/long/path/file.txt", 12),
+            ".../file.txt"
+        );
         assert_eq!(truncate_path("/a/b", 3), "a/b"); // edge case: max_len <= 3 shows last max_len chars
         assert_eq!(truncate_path("/abc/def", 7), ".../def"); // shows "..." + last 4 chars
     }

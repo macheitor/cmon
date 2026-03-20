@@ -7,7 +7,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-use super::state::{define_state_checkers, JOB_STATE_PRIORITY};
+use super::state::{JOB_STATE_PRIORITY, define_state_checkers};
 use super::time::TimeValue;
 use crate::formatting::{format_duration_human, format_duration_human_minutes};
 

@@ -1,8 +1,6 @@
 //! Display and formatting functions for cluster information
 
-use crate::formatting::{
-    format_bytes, format_bytes_mb, truncate_path, truncate_string,
-};
+use crate::formatting::{format_bytes, format_bytes_mb, truncate_path, truncate_string};
 use crate::models::{
     ClusterStatus, JobHistoryInfo, JobInfo, NodeInfo, PersonalSummary, format_duration_seconds,
 };
@@ -55,9 +53,11 @@ const BOX_WIDTH: usize = 78;
 /// Box border strings - pre-computed for efficiency
 mod box_chars {
     /// Empty line (padding)
-    pub const EMPTY: &str = "│                                                                              │";
+    pub const EMPTY: &str =
+        "│                                                                              │";
     /// Bottom border
-    pub const BOTTOM: &str = "╰──────────────────────────────────────────────────────────────────────────────╯";
+    pub const BOTTOM: &str =
+        "╰──────────────────────────────────────────────────────────────────────────────╯";
     /// Left border character
     pub const LEFT: &str = "│";
     /// Right border character
@@ -124,7 +124,6 @@ fn build_styled_table<T: Tabled>(rows: Vec<T>, max_width: usize) -> String {
         .with(Modify::new(Rows::first()).with(Alignment::center()));
     table.to_string()
 }
-
 
 /// Format node state with colored indicator
 #[allow(clippy::if_same_then_else)]
@@ -911,10 +910,23 @@ fn format_job_history_brief(jobs: &[&JobHistoryInfo]) -> String {
 /// Build the basic info section (Job ID, Name, State, User, Partition, Nodes)
 fn build_job_basic_info(job: &JobHistoryInfo, node_prefix_strip: &str) -> Vec<String> {
     let mut lines = vec![
-        pad_line(&format!("  {} {}", "Job ID:".bold(), job.job_id.to_string().cyan())),
+        pad_line(&format!(
+            "  {} {}",
+            "Job ID:".bold(),
+            job.job_id.to_string().cyan()
+        )),
         pad_line(&format!("  {} {}", "Name:".bold(), job.name)),
-        pad_line(&format!("  {} {}", "State:".bold(), format_history_state(job))),
-        pad_line(&format!("  {} {} ({})", "User:".bold(), job.user, job.account)),
+        pad_line(&format!(
+            "  {} {}",
+            "State:".bold(),
+            format_history_state(job)
+        )),
+        pad_line(&format!(
+            "  {} {} ({})",
+            "User:".bold(),
+            job.user,
+            job.account
+        )),
         pad_line(&format!(
             "  {} {} (QoS: {})",
             "Partition:".bold(),
@@ -942,11 +954,17 @@ fn build_job_time_info(job: &JobHistoryInfo) -> Vec<String> {
     ];
 
     if job.time.start > 0 {
-        lines.push(pad_line(&format!("    Started:    {}", job.start_time_display())));
+        lines.push(pad_line(&format!(
+            "    Started:    {}",
+            job.start_time_display()
+        )));
     }
 
     if job.time.end > 0 {
-        lines.push(pad_line(&format!("    Ended:      {}", job.end_time_display())));
+        lines.push(pad_line(&format!(
+            "    Ended:      {}",
+            job.end_time_display()
+        )));
     }
 
     lines.push(pad_line(&format!(
@@ -956,7 +974,10 @@ fn build_job_time_info(job: &JobHistoryInfo) -> Vec<String> {
     )));
 
     if let Some(wait) = job.wait_time() {
-        lines.push(pad_line(&format!("    Wait Time:  {}", format_duration_seconds(wait))));
+        lines.push(pad_line(&format!(
+            "    Wait Time:  {}",
+            format_duration_seconds(wait)
+        )));
     }
 
     lines
@@ -971,7 +992,10 @@ fn build_job_resources(job: &JobHistoryInfo) -> Vec<String> {
 
     let requested_mem = job.requested_memory();
     if requested_mem > 0 {
-        lines.push(pad_line(&format!("    Memory:     {}", format_bytes(requested_mem))));
+        lines.push(pad_line(&format!(
+            "    Memory:     {}",
+            format_bytes(requested_mem)
+        )));
     }
 
     let gpus = job.allocated_gpus();
@@ -985,13 +1009,18 @@ fn build_job_resources(job: &JobHistoryInfo) -> Vec<String> {
 
 /// Build the efficiency metrics section (CPU and Memory efficiency with bars)
 fn build_job_efficiency(job: &JobHistoryInfo) -> Vec<String> {
-    let mut lines = vec![
-        pad_line(&format!("  {}", "Efficiency Metrics".bold().underline())),
-    ];
+    let mut lines = vec![pad_line(&format!(
+        "  {}",
+        "Efficiency Metrics".bold().underline()
+    ))];
 
     // CPU Efficiency
     let cpu_line = if let Some(cpu_eff) = job.cpu_efficiency() {
-        format!("    CPU:        {} {:.1}%", create_efficiency_bar(cpu_eff), cpu_eff)
+        format!(
+            "    CPU:        {} {:.1}%",
+            create_efficiency_bar(cpu_eff),
+            cpu_eff
+        )
     } else {
         "    CPU:        (no data)".to_string()
     };
@@ -1026,9 +1055,10 @@ fn build_job_exit_info(job: &JobHistoryInfo) -> Option<Vec<String>> {
         return None;
     }
 
-    let mut lines = vec![
-        pad_line(&format!("  {}", "Exit Information".bold().underline())),
-    ];
+    let mut lines = vec![pad_line(&format!(
+        "  {}",
+        "Exit Information".bold().underline()
+    ))];
 
     let exit_code_display = if let Some(code) = job.exit_code.return_code.value() {
         if code == 0 {
@@ -1042,7 +1072,10 @@ fn build_job_exit_info(job: &JobHistoryInfo) -> Option<Vec<String>> {
     lines.push(pad_line(&format!("    Exit Code:  {}", exit_code_display)));
 
     if !job.exit_code.signal.name.is_empty() {
-        lines.push(pad_line(&format!("    Signal:     {}", job.exit_code.signal.name.red())));
+        lines.push(pad_line(&format!(
+            "    Signal:     {}",
+            job.exit_code.signal.name.red()
+        )));
     }
 
     Some(lines)
@@ -1050,9 +1083,7 @@ fn build_job_exit_info(job: &JobHistoryInfo) -> Option<Vec<String>> {
 
 /// Build the paths section (Work Dir, Stdout, Stderr)
 fn build_job_paths(job: &JobHistoryInfo) -> Vec<String> {
-    let mut lines = vec![
-        pad_line(&format!("  {}", "Paths".bold().underline())),
-    ];
+    let mut lines = vec![pad_line(&format!("  {}", "Paths".bold().underline()))];
 
     if !job.working_directory.is_empty() {
         lines.push(pad_line(&format!(
@@ -1062,11 +1093,17 @@ fn build_job_paths(job: &JobHistoryInfo) -> Vec<String> {
     }
 
     if !job.stdout.is_empty() {
-        lines.push(pad_line(&format!("    Stdout:     {}", truncate_path(&job.stdout, 50))));
+        lines.push(pad_line(&format!(
+            "    Stdout:     {}",
+            truncate_path(&job.stdout, 50)
+        )));
     }
 
     if !job.stderr.is_empty() && job.stderr != job.stdout {
-        lines.push(pad_line(&format!("    Stderr:     {}", truncate_path(&job.stderr, 50))));
+        lines.push(pad_line(&format!(
+            "    Stderr:     {}",
+            truncate_path(&job.stderr, 50)
+        )));
     }
 
     lines
@@ -1078,9 +1115,10 @@ fn build_job_submit_line(job: &JobHistoryInfo) -> Option<Vec<String>> {
         return None;
     }
 
-    let mut lines = vec![
-        pad_line(&format!("  {}", "Submit Command".bold().underline())),
-    ];
+    let mut lines = vec![pad_line(&format!(
+        "  {}",
+        "Submit Command".bold().underline()
+    ))];
 
     // Wrap long submit lines - 72 chars max (78 box width - 4 indent - 2 borders)
     for wrapped_line in wrap_text_smart(&job.submit_line, 72) {
@@ -1384,11 +1422,17 @@ fn find_break_point(s: &str, max_width: usize) -> usize {
 pub fn format_problem_nodes(nodes: &[NodeInfo], show_all: bool, node_prefix_strip: &str) -> String {
     if nodes.is_empty() {
         let mut output = String::new();
-        output.push_str(&format!("\n{}\n", box_top_colored(" Cluster Health ", BoxColor::Green)));
+        output.push_str(&format!(
+            "\n{}\n",
+            box_top_colored(" Cluster Health ", BoxColor::Green)
+        ));
         output.push_str(&format!("{}\n", box_empty_colored(BoxColor::Green)));
         output.push_str(&format!(
             "{}\n",
-            pad_line_colored("  All nodes are healthy! No issues detected.", BoxColor::Green)
+            pad_line_colored(
+                "  All nodes are healthy! No issues detected.",
+                BoxColor::Green
+            )
         ));
         output.push_str(&format!("{}\n", box_empty_colored(BoxColor::Green)));
         output.push_str(&format!("{}\n", box_bottom_colored(BoxColor::Green)));
@@ -1426,7 +1470,10 @@ pub fn format_problem_nodes(nodes: &[NodeInfo], show_all: bool, node_prefix_stri
     }
 
     // Summary header
-    output.push_str(&format!("\n{}\n", box_top_colored(" Problem Nodes ", BoxColor::Red)));
+    output.push_str(&format!(
+        "\n{}\n",
+        box_top_colored(" Problem Nodes ", BoxColor::Red)
+    ));
     output.push_str(&format!("{}\n", box_empty_colored(BoxColor::Red)));
 
     // Summary counts
@@ -1449,7 +1496,10 @@ pub fn format_problem_nodes(nodes: &[NodeInfo], show_all: bool, node_prefix_stri
 
     // Breakdown by category
     let breakdown_header = format!("  {}", "Breakdown:".bold().underline());
-    output.push_str(&format!("{}\n", pad_line_colored(&breakdown_header, BoxColor::Red)));
+    output.push_str(&format!(
+        "{}\n",
+        pad_line_colored(&breakdown_header, BoxColor::Red)
+    ));
 
     if !down_nodes.is_empty() {
         let down_cpus: u32 = down_nodes.iter().map(|n| n.cpus.total).sum();
@@ -1459,7 +1509,10 @@ pub fn format_problem_nodes(nodes: &[NodeInfo], show_all: bool, node_prefix_stri
             down_nodes.len().to_string().red(),
             down_cpus
         );
-        output.push_str(&format!("{}\n", pad_line_colored(&down_line, BoxColor::Red)));
+        output.push_str(&format!(
+            "{}\n",
+            pad_line_colored(&down_line, BoxColor::Red)
+        ));
     }
 
     if !drain_nodes.is_empty() {
@@ -1470,7 +1523,10 @@ pub fn format_problem_nodes(nodes: &[NodeInfo], show_all: bool, node_prefix_stri
             drain_nodes.len().to_string().yellow(),
             drain_cpus
         );
-        output.push_str(&format!("{}\n", pad_line_colored(&drain_line, BoxColor::Red)));
+        output.push_str(&format!(
+            "{}\n",
+            pad_line_colored(&drain_line, BoxColor::Red)
+        ));
     }
 
     if !maint_nodes.is_empty() {
@@ -1481,7 +1537,10 @@ pub fn format_problem_nodes(nodes: &[NodeInfo], show_all: bool, node_prefix_stri
             maint_nodes.len().to_string().cyan(),
             maint_cpus
         );
-        output.push_str(&format!("{}\n", pad_line_colored(&maint_line, BoxColor::Red)));
+        output.push_str(&format!(
+            "{}\n",
+            pad_line_colored(&maint_line, BoxColor::Red)
+        ));
     }
 
     if show_all && !other_nodes.is_empty() {
@@ -1492,7 +1551,10 @@ pub fn format_problem_nodes(nodes: &[NodeInfo], show_all: bool, node_prefix_stri
             other_nodes.len().to_string().bright_black(),
             other_cpus
         );
-        output.push_str(&format!("{}\n", pad_line_colored(&other_line, BoxColor::Red)));
+        output.push_str(&format!(
+            "{}\n",
+            pad_line_colored(&other_line, BoxColor::Red)
+        ));
     }
 
     output.push_str(&format!("{}\n", box_empty_colored(BoxColor::Red)));

@@ -5,7 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::state::{define_state_checkers, NODE_STATE_PRIORITY};
+use super::state::{NODE_STATE_PRIORITY, define_state_checkers};
 use super::time::TimeValue;
 
 /// Node information from sinfo

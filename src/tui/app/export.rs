@@ -305,8 +305,14 @@ mod tests {
     #[test]
     fn test_export_items_csv() {
         let items = vec![
-            TestItem { name: "foo".to_string(), value: 1 },
-            TestItem { name: "bar,baz".to_string(), value: 2 },
+            TestItem {
+                name: "foo".to_string(),
+                value: 1,
+            },
+            TestItem {
+                name: "bar,baz".to_string(),
+                value: 2,
+            },
         ];
         let csv = export_items(&items, ExportFormat::Csv);
         assert!(csv.starts_with("name,value\n"));
@@ -316,9 +322,10 @@ mod tests {
 
     #[test]
     fn test_export_items_json() {
-        let items = vec![
-            TestItem { name: "foo".to_string(), value: 1 },
-        ];
+        let items = vec![TestItem {
+            name: "foo".to_string(),
+            value: 1,
+        }];
         let json = export_items(&items, ExportFormat::Json);
         let parsed: serde_json::Value = serde_json::from_str(&json).unwrap();
         assert!(parsed.is_array());
@@ -329,9 +336,10 @@ mod tests {
     #[test]
     fn test_export_items_reference() {
         // Test that blanket implementation for &T works
-        let items = vec![
-            TestItem { name: "a".to_string(), value: 10 },
-        ];
+        let items = vec![TestItem {
+            name: "a".to_string(),
+            value: 10,
+        }];
         let refs: Vec<&TestItem> = items.iter().collect();
         let csv = export_items(&refs, ExportFormat::Csv);
         assert!(csv.contains("a,10\n"));

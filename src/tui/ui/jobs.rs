@@ -132,12 +132,14 @@ fn render_jobs_grouped_by_account(app: &App, frame: &mut Frame, area: Rect, them
             pending,
             total_gpus
         );
-        let header_row = Row::new(vec![Cell::from(account_summary).style(
-            Style::default()
-                .fg(theme.account_highlight)
-                .bold()
-                .add_modifier(Modifier::UNDERLINED),
-        )]);
+        let header_row = Row::new(vec![
+            Cell::from(account_summary).style(
+                Style::default()
+                    .fg(theme.account_highlight)
+                    .bold()
+                    .add_modifier(Modifier::UNDERLINED),
+            ),
+        ]);
         rows.push(header_row);
 
         // Job rows under this account (indented)

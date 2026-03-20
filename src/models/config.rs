@@ -98,9 +98,7 @@ fn validate_interval(
 ) -> Result<(), String> {
     if *value < min {
         let field_name = field.as_str();
-        let msg = format!(
-            "refresh.{field_name} must be at least {min} second(s), got {value}",
-        );
+        let msg = format!("refresh.{field_name} must be at least {min} second(s), got {value}",);
         if strict {
             return Err(msg);
         }
@@ -342,12 +340,7 @@ impl TuiConfig {
             if path.is_dir() {
                 self.system.slurm_bin_path = Some(path);
             } else {
-                Self::report_env_error(
-                    strict,
-                    "CMON_SLURM_PATH",
-                    &val,
-                    "not a valid directory",
-                );
+                Self::report_env_error(strict, "CMON_SLURM_PATH", &val, "not a valid directory");
             }
         }
 
@@ -405,7 +398,10 @@ impl TuiConfig {
     /// Report an environment variable error, exiting if strict mode is enabled
     fn report_env_error(strict: bool, var_name: &str, value: &str, reason: &str) {
         if strict {
-            eprintln!("Error: Invalid value '{}' for {}: {}", value, var_name, reason);
+            eprintln!(
+                "Error: Invalid value '{}' for {}: {}",
+                value, var_name, reason
+            );
             eprintln!("(CMON_STRICT_CONFIG is set - config errors are fatal)");
             std::process::exit(1);
         } else {
@@ -433,7 +429,10 @@ mod tests {
 
         let result = config.validate(false);
         assert!(result.is_ok());
-        assert!(result.unwrap().is_empty(), "No warnings expected for valid config");
+        assert!(
+            result.unwrap().is_empty(),
+            "No warnings expected for valid config"
+        );
     }
 
     #[test]
@@ -449,7 +448,10 @@ mod tests {
 
         let result = config.validate(false);
         assert!(result.is_ok());
-        assert!(result.unwrap().is_empty(), "No warnings expected for minimum valid values");
+        assert!(
+            result.unwrap().is_empty(),
+            "No warnings expected for minimum valid values"
+        );
     }
 
     #[test]
@@ -488,7 +490,10 @@ mod tests {
         assert_eq!(warnings.len(), 1);
         assert!(warnings[0].contains("nodes_interval"));
         // Value should be corrected to default
-        assert_eq!(config.nodes_interval, RefreshConfig::default().nodes_interval);
+        assert_eq!(
+            config.nodes_interval,
+            RefreshConfig::default().nodes_interval
+        );
     }
 
     #[test]

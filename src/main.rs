@@ -294,9 +294,7 @@ fn main() -> Result<()> {
         Some(Commands::Me { watch }) => {
             let username = SlurmInterface::get_current_user();
             let prefix = node_prefix.clone();
-            run_with_optional_watch(watch, move || {
-                handle_me_command(&slurm, &username, &prefix)
-            })?;
+            run_with_optional_watch(watch, move || handle_me_command(&slurm, &username, &prefix))?;
         }
         Some(Commands::Job { job_id }) => {
             let output = handle_job_command(&slurm, job_id, node_prefix)?;

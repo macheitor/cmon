@@ -10,6 +10,7 @@ use crate::models::{
 };
 use anyhow::{Context, Result};
 use serde::de::DeserializeOwned;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -33,7 +34,6 @@ pub struct SlurmPathResult {
     #[allow(dead_code)] // Kept for potential future use and debugging
     pub resolution: PathResolution,
 }
-
 
 /// Find the directory containing Slurm binaries.
 ///
@@ -314,6 +314,71 @@ pub fn check_slurm_json_support_with_warnings(slurm_bin_path: &Path) -> bool {
             false
         }
     }
+}
+
+/// GPU type information for a partition
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PartitionGpuType {
+    /// GPU type name, e.g., "l40s", "b200"
+    pub gpu_type: String,
+    /// Maximum GPUs of this type available per node
+    pub max_count: u32,
+}
+
+/// Parse GRES string from sinfo output into a list of (gpu_type, count) tuples.
+///
+/// Handles formats like:
+/// - `gpu:l40s:4(S:0-1)` -> `[("l40s", 4)]`
+/// - `gpu:b200:6(S:0-1),gpu:1g.45g` -> `[("b200", 6), ("1g.45g", 1)]`
+/// - `gpu:a100:4` -> `[("a100", 4)]`
+/// - `(null)` or non-GPU strings -> `[]`
+fn parse_gres_gpu_types(gres_str: &str) -> Vec<(String, u32)> {
+    let trimmed = gres_str.trim();
+    if trimmed.is_empty() || trimmed == "(null)" {
+        return Vec::new();
+    }
+
+    let mut results = Vec::new();
+
+    for entry in trimmed.split(',') {
+        let entry = entry.trim();
+        if !entry.starts_with("gpu:") {
+            continue;
+        }
+
+        // Strip "gpu:" prefix
+        let rest = &entry[4..];
+
+        // Strip topology suffix like "(S:0-1)"
+        let rest = if let Some(paren_pos) = rest.find('(') {
+            &rest[..paren_pos]
+        } else {
+            rest
+        };
+
+        // Now rest is either "l40s:4", "b200:6", "1g.45g", "a100:4", etc.
+        let parts: Vec<&str> = rest.split(':').collect();
+        match parts.len() {
+            1 => {
+                // "gpu:1g.45g" - type only, count defaults to 1
+                let gpu_type = parts[0].to_string();
+                if !gpu_type.is_empty() {
+                    results.push((gpu_type, 1));
+                }
+            }
+            2 => {
+                // "gpu:l40s:4" - type and count
+                let gpu_type = parts[0].to_string();
+                let count = parts[1].parse::<u32>().unwrap_or(1);
+                if !gpu_type.is_empty() {
+                    results.push((gpu_type, count));
+                }
+            }
+            _ => {}
+        }
+    }
+
+    results
 }
 
 /// Slurm interface for calling sinfo/squeue commands
@@ -819,8 +884,7 @@ impl SlurmInterface {
                         stderr.trim()
                     );
                     "permission denied".to_string()
-                } else if stderr.contains("slurm_load_ctl")
-                    || stderr.contains("Unable to contact")
+                } else if stderr.contains("slurm_load_ctl") || stderr.contains("Unable to contact")
                 {
                     tracing::debug!(
                         "sdiag cannot contact slurmctld: exit_code={:?}, stderr={}",
@@ -939,8 +1003,14 @@ impl SlurmInterface {
 
         let output = Command::new("sacctmgr")
             .args([
-                "show", "user", "where", &format!("name={}", user),
-                "withassoc", "format=account%50", "-n", "-P"
+                "show",
+                "user",
+                "where",
+                &format!("name={}", user),
+                "withassoc",
+                "format=account%50",
+                "-n",
+                "-P",
             ])
             .output()
             .context("Failed to execute sacctmgr command")?;
@@ -984,7 +1054,7 @@ impl SlurmInterface {
         let mut unique_partitions: Vec<String> = String::from_utf8(output.stdout)
             .context("Invalid UTF-8 in sinfo output")?
             .lines()
-            .map(|s| s.trim().trim_end_matches('*').to_string())  // Remove asterisk from default partition
+            .map(|s| s.trim().trim_end_matches('*').to_string()) // Remove asterisk from default partition
             .filter(|s| !s.is_empty())
             .collect();
 
@@ -998,38 +1068,73 @@ impl SlurmInterface {
         Ok(unique_partitions)
     }
 
-    /// Get list of partitions that have GPU resources available
+    /// Get a map of partition name -> GPU types available in that partition.
     ///
-    /// Mirrors the shell pipeline:
-    /// sinfo -N -o "%20N %10P %20G %10T" | grep "gpu:" | awk '{print $2}' | sort -u
-    pub fn get_gpu_partitions(&self) -> Result<Vec<String>> {
+    /// Aggregates across nodes, taking the max count per (partition, gpu_type) pair.
+    ///
+    /// # Returns
+    /// HashMap where keys are partition names that have GPUs, and values are
+    /// vectors of `PartitionGpuType` sorted by gpu_type name.
+    pub fn get_partition_gres_map(&self) -> Result<HashMap<String, Vec<PartitionGpuType>>> {
         let sinfo_path = self.slurm_bin_path.join("sinfo");
         let output = Command::new(sinfo_path)
-            .args(["-N", "-o", "%20N %10P %20G %10T"])
+            .args(["-N", "-o", "%20N %10P %60G %10T"])
             .output()
             .context("Failed to execute sinfo command for GPU partitions")?;
 
         if !output.status.success() {
-            anyhow::bail!("Failed to retrieve GPU partitions from SLURM");
+            anyhow::bail!("Failed to retrieve GPU partition info from SLURM");
         }
 
-        let mut unique_partitions: Vec<String> = String::from_utf8(output.stdout)
-            .context("Invalid UTF-8 in sinfo output")?
-            .lines()
-            .filter(|line| line.contains("gpu:"))
-            .filter_map(|line| {
-                line.split_whitespace()
-                    .nth(1)
-                    .map(|p| p.trim_end_matches('*').to_string())
+        let stdout = String::from_utf8(output.stdout).context("Invalid UTF-8 in sinfo output")?;
+
+        // Intermediate: partition -> gpu_type -> max_count
+        let mut map: HashMap<String, HashMap<String, u32>> = HashMap::new();
+
+        for line in stdout.lines() {
+            let fields: Vec<&str> = line.split_whitespace().collect();
+            if fields.len() < 3 {
+                continue;
+            }
+
+            let partition = fields[1].trim_end_matches('*').to_string();
+            let gres_str = fields[2];
+
+            for (gpu_type, count) in parse_gres_gpu_types(gres_str) {
+                let entry = map
+                    .entry(partition.clone())
+                    .or_default()
+                    .entry(gpu_type)
+                    .or_insert(0);
+                *entry = (*entry).max(count);
+            }
+        }
+
+        // Convert to final format
+        let result = map
+            .into_iter()
+            .map(|(partition, types)| {
+                let mut gpu_types: Vec<PartitionGpuType> = types
+                    .into_iter()
+                    .map(|(gpu_type, max_count)| PartitionGpuType {
+                        gpu_type,
+                        max_count,
+                    })
+                    .collect();
+                // Sort full GPUs before MIG types (MIG names contain '.',
+                // e.g. "1g.45g"), then alphabetically within each group.
+                gpu_types.sort_by(|a, b| {
+                    let a_mig = a.gpu_type.contains('.');
+                    let b_mig = b.gpu_type.contains('.');
+                    a_mig.cmp(&b_mig).then_with(|| a.gpu_type.cmp(&b.gpu_type))
+                });
+                (partition, gpu_types)
             })
-            .filter(|p| !p.is_empty())
             .collect();
 
-        unique_partitions.sort();
-        unique_partitions.dedup();
-
-        Ok(unique_partitions)
+        Ok(result)
     }
+
 }
 
 /// Shorten node names by removing a configurable prefix
@@ -1187,6 +1292,48 @@ mod tests {
             ),
             "21.08.5"
         );
+    }
+
+    #[test]
+    fn test_parse_gres_gpu_types_typed_with_topology() {
+        let result = parse_gres_gpu_types("gpu:l40s:4(S:0-1)");
+        assert_eq!(result, vec![("l40s".to_string(), 4)]);
+    }
+
+    #[test]
+    fn test_parse_gres_gpu_types_multiple_entries() {
+        let result = parse_gres_gpu_types("gpu:b200:6(S:0-1),gpu:1g.45g");
+        assert_eq!(
+            result,
+            vec![("b200".to_string(), 6), ("1g.45g".to_string(), 1)]
+        );
+    }
+
+    #[test]
+    fn test_parse_gres_gpu_types_no_topology() {
+        let result = parse_gres_gpu_types("gpu:a100:4");
+        assert_eq!(result, vec![("a100".to_string(), 4)]);
+    }
+
+    #[test]
+    fn test_parse_gres_gpu_types_non_gpu() {
+        assert!(parse_gres_gpu_types("tmpsize:7T").is_empty());
+    }
+
+    #[test]
+    fn test_parse_gres_gpu_types_null() {
+        assert!(parse_gres_gpu_types("(null)").is_empty());
+    }
+
+    #[test]
+    fn test_parse_gres_gpu_types_empty() {
+        assert!(parse_gres_gpu_types("").is_empty());
+    }
+
+    #[test]
+    fn test_parse_gres_gpu_types_mixed_gpu_and_nongpu() {
+        let result = parse_gres_gpu_types("gpu:v100:2,tmpsize:1T");
+        assert_eq!(result, vec![("v100".to_string(), 2)]);
     }
 
     #[test]
