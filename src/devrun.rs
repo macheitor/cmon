@@ -6,7 +6,7 @@
 
 use anyhow::{Context, Result};
 use clap::Args;
-use dialoguer::{theme::ColorfulTheme, Confirm, Input, Select};
+use dialoguer::{Confirm, Input, Select, theme::ColorfulTheme};
 use indicatif::{ProgressBar, ProgressStyle};
 use owo_colors::OwoColorize;
 use std::io::{self, Write};
@@ -97,7 +97,7 @@ fn select_account_cli(slurm: &SlurmInterface) -> Result<String> {
     spinner.set_style(
         ProgressStyle::default_spinner()
             .template("{spinner:.cyan} {msg}")
-            .context("Failed to set spinner template")?
+            .context("Failed to set spinner template")?,
     );
     spinner.set_message("Fetching available accounts...");
     spinner.enable_steady_tick(Duration::from_millis(100));
@@ -120,11 +120,16 @@ fn select_account_cli(slurm: &SlurmInterface) -> Result<String> {
     let mut input = String::new();
     io::stdin().read_line(&mut input)?;
 
-    let selection: usize = input.trim().parse()
+    let selection: usize = input
+        .trim()
+        .parse()
         .context("Invalid input: please enter a number")?;
 
     if selection < 1 || selection > accounts.len() {
-        anyhow::bail!("Invalid selection: must be between 1 and {}", accounts.len());
+        anyhow::bail!(
+            "Invalid selection: must be between 1 and {}",
+            accounts.len()
+        );
     }
 
     let account = accounts[selection - 1].clone();
@@ -144,10 +149,10 @@ fn configure_job_tui(slurm: &SlurmInterface, args: DevrunArgs) -> Result<JobConf
 
     println!("{}", "Fetching SLURM configuration...".cyan());
 
-    // Fetch accounts and partitions
+    // Fetch accounts, partitions, and GPU type information
     let accounts = slurm.get_accounts()?;
     let partitions = slurm.get_partitions()?;
-    let gpu_partitions = slurm.get_gpu_partitions()?;
+    let gres_map = slurm.get_partition_gres_map()?;
 
     if accounts.is_empty() {
         anyhow::bail!("No accounts found.");
@@ -156,7 +161,8 @@ fn configure_job_tui(slurm: &SlurmInterface, args: DevrunArgs) -> Result<JobConf
     println!();
 
     // A. Account Selection
-    let account_default = accounts.iter()
+    let account_default = accounts
+        .iter()
         .position(|a| Some(a) == args.account.as_ref())
         .unwrap_or(0);
 
@@ -168,7 +174,8 @@ fn configure_job_tui(slurm: &SlurmInterface, args: DevrunArgs) -> Result<JobConf
     let account = accounts[account_selection].clone();
 
     // B. Partition Selection
-    let partition_default = partitions.iter()
+    let partition_default = partitions
+        .iter()
         .position(|p| p == &args.partition)
         .unwrap_or(0);
 
@@ -181,7 +188,8 @@ fn configure_job_tui(slurm: &SlurmInterface, args: DevrunArgs) -> Result<JobConf
 
     // C. CPU Selection
     let cpu_options = vec!["1", "2", "4", "8", "16", "32", "64", "Custom"];
-    let cpu_default = cpu_options.iter()
+    let cpu_default = cpu_options
+        .iter()
         .position(|&c| c.parse::<u32>().ok() == Some(args.cpus))
         .unwrap_or(1);
 
@@ -196,7 +204,11 @@ fn configure_job_tui(slurm: &SlurmInterface, args: DevrunArgs) -> Result<JobConf
         Input::<u32>::with_theme(&ColorfulTheme::default())
             .with_prompt("Enter custom CPU count")
             .validate_with(|input: &u32| -> Result<(), &str> {
-                if *input > 0 { Ok(()) } else { Err("Must be greater than 0") }
+                if *input > 0 {
+                    Ok(())
+                } else {
+                    Err("Must be greater than 0")
+                }
             })
             .interact()?
     } else {
@@ -205,9 +217,7 @@ fn configure_job_tui(slurm: &SlurmInterface, args: DevrunArgs) -> Result<JobConf
 
     // D. Memory Selection
     let mem_options = vec!["10Gb", "20Gb", "40Gb", "80Gb", "100Gb", "200Gb", "Custom"];
-    let mem_default = mem_options.iter()
-        .position(|&m| m == args.mem)
-        .unwrap_or(1);
+    let mem_default = mem_options.iter().position(|&m| m == args.mem).unwrap_or(1);
 
     let mem_selection = Select::with_theme(&ColorfulTheme::default())
         .with_prompt("Memory")
@@ -240,10 +250,11 @@ fn configure_job_tui(slurm: &SlurmInterface, args: DevrunArgs) -> Result<JobConf
         "12:00:00 (12 hours)",
         "24:00:00 (1 day)",
         "48:00:00 (2 days)",
-        "Custom"
+        "Custom",
     ];
 
-    let time_default = time_options.iter()
+    let time_default = time_options
+        .iter()
         .position(|t| t.starts_with(&args.time))
         .unwrap_or(2);
 
@@ -266,47 +277,66 @@ fn configure_job_tui(slurm: &SlurmInterface, args: DevrunArgs) -> Result<JobConf
             })
             .interact()?
     } else {
-        time_options[time_selection].split_whitespace().next().unwrap().to_string()
+        time_options[time_selection]
+            .split_whitespace()
+            .next()
+            .unwrap()
+            .to_string()
     };
 
-    // F. GPU/GRES Selection (Conditional)
-    let gres = if gpu_partitions.contains(&partition) {
-        let gres_options = vec![
-            "No GPU",
-            "gpu:1 (1 GPU)",
-            "gpu:2 (2 GPUs)",
-            "gpu:4 (4 GPUs)",
-            "Custom GRES"
-        ];
+    // F. GPU/GRES Selection (Conditional on partition GPU types)
+    let gres = if let Some(gpu_types) = gres_map.get(&partition) {
+        // Partition has GPUs -- select type first if multiple, then count
+        let selected_type = if gpu_types.len() == 1 {
+            &gpu_types[0]
+        } else {
+            let type_labels: Vec<String> = gpu_types
+                .iter()
+                .map(|t| format!("{} (up to {})", t.gpu_type, t.max_count))
+                .collect();
 
-        let gres_default = match args.gres.as_deref() {
-            Some("gpu:1") => 1,
-            Some("gpu:2") => 2,
-            Some("gpu:4") => 3,
-            Some(_) => 4,
-            None => 1,
+            let type_selection = Select::with_theme(&ColorfulTheme::default())
+                .with_prompt("GPU type")
+                .items(&type_labels)
+                .default(0)
+                .interact()?;
+
+            &gpu_types[type_selection]
         };
 
+        // Build count options: 0 (no GPU), 1..max_count
+        let mut gres_options: Vec<String> = vec!["No GPU".to_string()];
+        for i in 1..=selected_type.max_count {
+            gres_options.push(format!(
+                "gpu:{}:{} ({} GPU{})",
+                selected_type.gpu_type,
+                i,
+                i,
+                if i == 1 { "" } else { "s" }
+            ));
+        }
+        gres_options.push("Custom GRES".to_string());
+
+        let gres_default = 1; // Default to 1 GPU
         let gres_selection = Select::with_theme(&ColorfulTheme::default())
             .with_prompt("GPU resources")
             .items(&gres_options)
             .default(gres_default)
             .interact()?;
 
-        match gres_selection {
-            0 => None,
-            1 => Some("gpu:1".to_string()),
-            2 => Some("gpu:2".to_string()),
-            3 => Some("gpu:4".to_string()),
-            4 => {
-                let custom = Input::<String>::with_theme(&ColorfulTheme::default())
-                    .with_prompt("Enter custom GRES specification")
-                    .interact()?;
-                Some(custom)
-            }
-            _ => None,
+        if gres_selection == 0 {
+            None
+        } else if gres_selection <= selected_type.max_count as usize {
+            Some(format!("gpu:{}:{}", selected_type.gpu_type, gres_selection))
+        } else {
+            // Custom GRES
+            let custom = Input::<String>::with_theme(&ColorfulTheme::default())
+                .with_prompt("Enter custom GRES specification")
+                .interact()?;
+            Some(custom)
         }
     } else {
+        // Non-GPU partition
         let specify_gres = Confirm::with_theme(&ColorfulTheme::default())
             .with_prompt("Specify GRES resources?")
             .default(false)
@@ -327,7 +357,11 @@ fn configure_job_tui(slurm: &SlurmInterface, args: DevrunArgs) -> Result<JobConf
         .with_prompt("Number of tasks")
         .default(args.ntasks)
         .validate_with(|input: &u32| -> Result<(), &str> {
-            if *input > 0 { Ok(()) } else { Err("Must be greater than 0") }
+            if *input > 0 {
+                Ok(())
+            } else {
+                Err("Must be greater than 0")
+            }
         })
         .interact()?;
 
@@ -336,7 +370,11 @@ fn configure_job_tui(slurm: &SlurmInterface, args: DevrunArgs) -> Result<JobConf
         .with_prompt("Number of nodes")
         .default(args.nodes)
         .validate_with(|input: &u32| -> Result<(), &str> {
-            if *input > 0 { Ok(()) } else { Err("Must be greater than 0") }
+            if *input > 0 {
+                Ok(())
+            } else {
+                Err("Must be greater than 0")
+            }
         })
         .interact()?;
 
@@ -359,7 +397,10 @@ fn configure_job_tui(slurm: &SlurmInterface, args: DevrunArgs) -> Result<JobConf
 /// Display job configuration summary
 fn display_config(config: &JobConfig) {
     println!("{}", "═".repeat(60).bright_blue());
-    println!("{}", "Starting Interactive HPC Session".bright_blue().bold());
+    println!(
+        "{}",
+        "Starting Interactive HPC Session".bright_blue().bold()
+    );
     println!("{}", "═".repeat(60).bright_blue());
     println!();
     println!("  {} {}", "CPUs:".cyan(), config.cpus.to_string().bold());
@@ -389,13 +430,20 @@ fn execute_srun(config: JobConfig) -> Result<()> {
     let mut cmd = Command::new("srun");
     cmd.args([
         "--pty",
-        "--nodes", &config.nodes.to_string(),
-        "--ntasks", &config.ntasks.to_string(),
-        "--cpus-per-task", &config.cpus.to_string(),
-        "-p", &config.partition,
-        "--time", &config.time,
-        "--mem", &config.mem,
-        "--account", &config.account,
+        "--nodes",
+        &config.nodes.to_string(),
+        "--ntasks",
+        &config.ntasks.to_string(),
+        "--cpus-per-task",
+        &config.cpus.to_string(),
+        "-p",
+        &config.partition,
+        "--time",
+        &config.time,
+        "--mem",
+        &config.mem,
+        "--account",
+        &config.account,
     ]);
 
     if let Some(ref g) = config.gres {
@@ -405,9 +453,20 @@ fn execute_srun(config: JobConfig) -> Result<()> {
     cmd.arg("bash");
 
     // Show command being executed
-    let cmd_str = format!("srun --pty --nodes {} --ntasks {} --cpus-per-task {} -p {} --time {} --mem {} --account {}{}bash",
-        config.nodes, config.ntasks, config.cpus, config.partition, config.time, config.mem, config.account,
-        if let Some(ref g) = config.gres { format!(" --gres {} ", g) } else { " ".to_string() }
+    let cmd_str = format!(
+        "srun --pty --nodes {} --ntasks {} --cpus-per-task {} -p {} --time {} --mem {} --account {}{}bash",
+        config.nodes,
+        config.ntasks,
+        config.cpus,
+        config.partition,
+        config.time,
+        config.mem,
+        config.account,
+        if let Some(ref g) = config.gres {
+            format!(" --gres {} ", g)
+        } else {
+            " ".to_string()
+        }
     );
     println!("{} {}", "Command:".bright_black(), cmd_str.bright_black());
     println!("{}", "─".repeat(60).bright_blue());
@@ -427,10 +486,14 @@ fn run_cli_mode(slurm: &SlurmInterface, mut args: DevrunArgs) -> Result<()> {
         args.account = Some(select_account_cli(slurm)?);
     }
 
-    // Handle GPU resources - default to gpu:1 for detected GPU-capable partitions
-    let gpu_partitions = slurm.get_gpu_partitions()?;
-    if args.gres.is_none() && gpu_partitions.contains(&args.partition) {
-        args.gres = Some("gpu:1".to_string());
+    // Handle GPU resources - auto-discover GPU type for the selected partition
+    if args.gres.is_none() {
+        let gres_map = slurm.get_partition_gres_map()?;
+        if let Some(gpu_types) = gres_map.get(&args.partition) {
+            if let Some(first) = gpu_types.first() {
+                args.gres = Some(format!("gpu:{}:1", first.gpu_type));
+            }
+        }
     }
 
     // Convert Args to JobConfig

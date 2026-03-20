@@ -91,7 +91,7 @@ fn render_nodes_list(app: &App, frame: &mut Frame, area: Rect, theme: &Theme) {
         Constraint::Length(10), // State
         Constraint::Length(12), // CPUs
         Constraint::Length(12), // Memory
-        Constraint::Length(12), // GPUs
+        Constraint::Min(12),    // GPUs (wider when MIG instances present)
     ];
 
     let table = Table::new(rows, widths)
@@ -295,6 +295,17 @@ fn render_node_detail_footer(app: &App, frame: &mut Frame, area: Rect, theme: &T
             } else {
                 Span::raw("")
             },
+            if gpu_info.has_mig() {
+                let mig_summary = gpu_info
+                    .mig
+                    .iter()
+                    .map(|m| format!("{}/{} {}", m.used, m.total, m.mig_type))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                Span::raw(format!(" | MIG: {}", mig_summary))
+            } else {
+                Span::raw("")
+            },
             if !features.is_empty() {
                 Span::raw(format!(" | Features: {}", truncate_string(features, 20)))
             } else {
@@ -333,14 +344,25 @@ fn node_to_row<'a>(
     );
 
     let gpu = node.gpu_info();
-    let gpu_info_str = if gpu.total > 0 {
-        if gpu.gpu_type.is_empty() {
-            format!("{}/{}", gpu.used, gpu.total)
-        } else {
-            format!("{}/{} {}", gpu.used, gpu.total, gpu.gpu_type)
+    let gpu_cell = if gpu.total > 0 || gpu.has_mig() {
+        let mut lines: Vec<Line> = Vec::new();
+
+        if gpu.total > 0 {
+            let primary = if gpu.gpu_type.is_empty() {
+                format!("{}/{}", gpu.used, gpu.total)
+            } else {
+                format!("{}/{} {}", gpu.used, gpu.total, gpu.gpu_type)
+            };
+            lines.push(Line::from(primary));
         }
+
+        for m in &gpu.mig {
+            lines.push(Line::from(format!("{}/{} {}", m.used, m.total, m.mig_type)));
+        }
+
+        Cell::from(Text::from(lines))
     } else {
-        "-".to_string()
+        Cell::from("-")
     };
 
     let cells = vec![
@@ -349,7 +371,7 @@ fn node_to_row<'a>(
         Cell::from(state).style(Style::default().fg(state_color)),
         Cell::from(cpu_info),
         Cell::from(mem_info),
-        Cell::from(gpu_info_str),
+        gpu_cell,
     ];
 
     let row = Row::new(cells);

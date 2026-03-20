@@ -169,14 +169,23 @@ mod tests {
         let job = make_test_job();
         assert!(job_matches_filter(&job, &Some("user:testuser".to_string())));
         assert!(job_matches_filter(&job, &Some("partition:gpu".to_string())));
-        assert!(!job_matches_filter(&job, &Some("partition:cpu".to_string())));
+        assert!(!job_matches_filter(
+            &job,
+            &Some("partition:cpu".to_string())
+        ));
     }
 
     #[test]
     fn test_negation() {
         let job = make_test_job();
-        assert!(!job_matches_filter(&job, &Some("!partition:gpu".to_string())));
-        assert!(job_matches_filter(&job, &Some("!partition:cpu".to_string())));
+        assert!(!job_matches_filter(
+            &job,
+            &Some("!partition:gpu".to_string())
+        ));
+        assert!(job_matches_filter(
+            &job,
+            &Some("!partition:cpu".to_string())
+        ));
     }
 
     #[test]

@@ -207,7 +207,9 @@ impl App {
                             job_name: job.name.clone(),
                         }
                     };
-                    self.modal = ModalState::Confirm { action: confirm_action };
+                    self.modal = ModalState::Confirm {
+                        action: confirm_action,
+                    };
                 }
                 EventResult::Continue
             }
@@ -246,7 +248,9 @@ impl App {
             }
             KeyAction::OpenSort => {
                 if self.current_view == View::Jobs {
-                    self.modal = ModalState::Sort { menu: SortMenuState::new() };
+                    self.modal = ModalState::Sort {
+                        menu: SortMenuState::new(),
+                    };
                 }
                 EventResult::Continue
             }
@@ -508,7 +512,9 @@ impl App {
                             job_name: job.name.clone(),
                         }
                     };
-                    self.modal = ModalState::Confirm { action: confirm_action };
+                    self.modal = ModalState::Confirm {
+                        action: confirm_action,
+                    };
                 }
                 EventResult::Continue
             }
@@ -529,10 +535,11 @@ impl App {
         let data_tx = self.data_tx.clone();
 
         // Show immediate feedback that cancellation is in progress
-        self.feedback.set_clipboard_feedback(ClipboardFeedback::success(format!(
-            "Cancelling job {}...",
-            job_id
-        )));
+        self.feedback
+            .set_clipboard_feedback(ClipboardFeedback::success(format!(
+                "Cancelling job {}...",
+                job_id
+            )));
 
         let scancel_path = self.slurm_bin_path.join("scancel");
 
@@ -554,7 +561,10 @@ impl App {
                             (true, format!("Cancelled job {}", job_id))
                         } else {
                             let stderr = String::from_utf8_lossy(&out.stderr);
-                            (false, format!("Failed to cancel job {}: {}", job_id, stderr.trim()))
+                            (
+                                false,
+                                format!("Failed to cancel job {}: {}", job_id, stderr.trim()),
+                            )
                         }
                     }
                     Err(e) => (false, format!("Failed to execute scancel: {}", e)),
@@ -568,10 +578,9 @@ impl App {
                 Err(e) => (false, format!("Task error: {}", e)),
             };
 
-            let _ = data_tx.send(DataEvent::JobCancelResult {
-                success,
-                message,
-            }).await;
+            let _ = data_tx
+                .send(DataEvent::JobCancelResult { success, message })
+                .await;
         });
     }
 
@@ -634,7 +643,12 @@ impl App {
             }
             KeyAction::Select => {
                 // Apply filter - move edit buffer to active filter
-                if let ModalState::Filter { edit_buffer, filter_type, .. } = &self.modal {
+                if let ModalState::Filter {
+                    edit_buffer,
+                    filter_type,
+                    ..
+                } = &self.modal
+                {
                     self.data.set_filter(edit_buffer.clone(), *filter_type);
                 }
                 self.modal = ModalState::None;
@@ -643,7 +657,12 @@ impl App {
             }
             KeyAction::FilterClear => {
                 // Clear the edit buffer
-                if let ModalState::Filter { edit_buffer, cursor, .. } = &mut self.modal {
+                if let ModalState::Filter {
+                    edit_buffer,
+                    cursor,
+                    ..
+                } = &mut self.modal
+                {
                     edit_buffer.clear();
                     *cursor = 0;
                 }
@@ -651,7 +670,12 @@ impl App {
             }
             KeyAction::FilterBackspace => {
                 // Backspace in edit buffer
-                if let ModalState::Filter { edit_buffer, cursor, .. } = &mut self.modal {
+                if let ModalState::Filter {
+                    edit_buffer,
+                    cursor,
+                    ..
+                } = &mut self.modal
+                {
                     if *cursor > 0 {
                         *cursor -= 1;
                         edit_buffer.remove(*cursor);
@@ -662,7 +686,12 @@ impl App {
             }
             KeyAction::FilterChar(c) => {
                 // Insert character in edit buffer
-                if let ModalState::Filter { edit_buffer, cursor, .. } = &mut self.modal {
+                if let ModalState::Filter {
+                    edit_buffer,
+                    cursor,
+                    ..
+                } = &mut self.modal
+                {
                     edit_buffer.insert(*cursor, c);
                     *cursor += 1;
                 }
@@ -699,7 +728,8 @@ impl App {
                 // Build the flattened tree for display
                 let entries: Vec<_> = self.data.fairshare.iter().cloned().collect();
                 let tree_roots = FairshareNode::build_tree(&entries, &self.username);
-                self.data.fairshare_tree = tree_roots.iter().flat_map(|node| node.flatten()).collect();
+                self.data.fairshare_tree =
+                    tree_roots.iter().flat_map(|node| node.flatten()).collect();
                 EventResult::Continue
             }
             DataEvent::SchedulerStatsUpdated(stats) => {
@@ -720,7 +750,8 @@ impl App {
             }
             DataEvent::JobCancelResult { success, message } => {
                 if success {
-                    self.feedback.set_clipboard_feedback(ClipboardFeedback::success(message));
+                    self.feedback
+                        .set_clipboard_feedback(ClipboardFeedback::success(message));
                 } else {
                     self.feedback.set_error(message);
                     // Clear the "Cancelling..." feedback on failure
@@ -875,7 +906,8 @@ impl App {
 
         // First add configured partitions in order (case-insensitive match)
         for config_name in partition_order {
-            if let Some(actual_name) = find_partition_key(partition_map.keys(), config_name).cloned()
+            if let Some(actual_name) =
+                find_partition_key(partition_map.keys(), config_name).cloned()
             {
                 if let Some(nodes) = partition_map.remove(&actual_name) {
                     stats.push(compute_partition_from_nodes(&actual_name, &nodes));
@@ -896,7 +928,8 @@ impl App {
     /// Get user's running jobs
     #[must_use]
     pub fn my_running_jobs(&self) -> Vec<&TuiJobInfo> {
-        self.data.jobs
+        self.data
+            .jobs
             .iter()
             .filter(|j| {
                 j.state == JobState::Running && (self.show_all_jobs || j.user_name == self.username)
@@ -907,7 +940,8 @@ impl App {
     /// Get user's pending jobs
     #[must_use]
     pub fn my_pending_jobs(&self) -> Vec<&TuiJobInfo> {
-        self.data.jobs
+        self.data
+            .jobs
             .iter()
             .filter(|j| {
                 j.state == JobState::Pending && (self.show_all_jobs || j.user_name == self.username)
@@ -918,7 +952,8 @@ impl App {
     /// Get down nodes
     #[must_use]
     pub fn down_nodes(&self) -> Vec<&NodeInfo> {
-        self.data.nodes
+        self.data
+            .nodes
             .iter()
             .filter(|n| n.is_down() || n.is_fail())
             .collect()
@@ -927,7 +962,8 @@ impl App {
     /// Get draining nodes
     #[must_use]
     pub fn draining_nodes(&self) -> Vec<&NodeInfo> {
-        self.data.nodes
+        self.data
+            .nodes
             .iter()
             .filter(|n| n.is_draining() || n.is_drained())
             .collect()
@@ -936,7 +972,8 @@ impl App {
     /// Get total running job count
     #[must_use]
     pub fn running_job_count(&self) -> usize {
-        self.data.jobs
+        self.data
+            .jobs
             .iter()
             .filter(|j| j.state == JobState::Running)
             .count()
@@ -945,7 +982,8 @@ impl App {
     /// Get total pending job count
     #[must_use]
     pub fn pending_job_count(&self) -> usize {
-        self.data.jobs
+        self.data
+            .jobs
             .iter()
             .filter(|j| j.state == JobState::Pending)
             .count()
@@ -1001,7 +1039,9 @@ impl App {
     pub fn focused_job(&self) -> Option<&TuiJobInfo> {
         match self.current_view {
             View::Jobs => self.selected_job(),
-            View::Personal => self.personal_running_job().or_else(|| self.personal_pending_job()),
+            View::Personal => self
+                .personal_running_job()
+                .or_else(|| self.personal_pending_job()),
             _ => None,
         }
     }
@@ -1088,9 +1128,10 @@ impl App {
             View::Nodes => self.export_nodes(format),
             View::Partitions => self.export_partitions(format),
             _ => {
-                self.feedback.set_clipboard_feedback(ClipboardFeedback::failure(
-                    "Export not supported for this view".to_string(),
-                ));
+                self.feedback
+                    .set_clipboard_feedback(ClipboardFeedback::failure(
+                        "Export not supported for this view".to_string(),
+                    ));
             }
         }
     }
@@ -1138,16 +1179,18 @@ impl App {
     fn write_export_file(&mut self, filename: &str, content: &str, count: usize, item_type: &str) {
         match std::fs::write(filename, content) {
             Ok(_) => {
-                self.feedback.set_clipboard_feedback(ClipboardFeedback::success(format!(
-                    "Exported {} {} to {}",
-                    count, item_type, filename
-                )));
+                self.feedback
+                    .set_clipboard_feedback(ClipboardFeedback::success(format!(
+                        "Exported {} {} to {}",
+                        count, item_type, filename
+                    )));
             }
             Err(e) => {
-                self.feedback.set_clipboard_feedback(ClipboardFeedback::failure(format!(
-                    "Failed to write {}: {}",
-                    filename, e
-                )));
+                self.feedback
+                    .set_clipboard_feedback(ClipboardFeedback::failure(format!(
+                        "Failed to write {}: {}",
+                        filename, e
+                    )));
             }
         }
     }
@@ -1229,4 +1272,3 @@ fn compute_partition_from_nodes(name: &str, nodes: &[&NodeInfo]) -> PartitionSta
         pending_jobs: 0,
     }
 }
-

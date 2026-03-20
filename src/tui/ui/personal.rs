@@ -51,17 +51,45 @@ pub fn render_personal_view(app: &App, frame: &mut Frame, area: Rect, theme: &Th
         render_fairshare_tree(app, frame, chunks[1], theme, fairshare_focused);
         // Running jobs section
         let running_focused = app.personal_view.selected_panel == PersonalPanel::Running;
-        render_personal_jobs_panel(app, frame, chunks[2], theme, running_focused, PersonalPanel::Running);
+        render_personal_jobs_panel(
+            app,
+            frame,
+            chunks[2],
+            theme,
+            running_focused,
+            PersonalPanel::Running,
+        );
         // Pending jobs section
         let pending_focused = app.personal_view.selected_panel == PersonalPanel::Pending;
-        render_personal_jobs_panel(app, frame, chunks[3], theme, pending_focused, PersonalPanel::Pending);
+        render_personal_jobs_panel(
+            app,
+            frame,
+            chunks[3],
+            theme,
+            pending_focused,
+            PersonalPanel::Pending,
+        );
     } else {
         // Running jobs section
         let running_focused = app.personal_view.selected_panel == PersonalPanel::Running;
-        render_personal_jobs_panel(app, frame, chunks[1], theme, running_focused, PersonalPanel::Running);
+        render_personal_jobs_panel(
+            app,
+            frame,
+            chunks[1],
+            theme,
+            running_focused,
+            PersonalPanel::Running,
+        );
         // Pending jobs section
         let pending_focused = app.personal_view.selected_panel == PersonalPanel::Pending;
-        render_personal_jobs_panel(app, frame, chunks[2], theme, pending_focused, PersonalPanel::Pending);
+        render_personal_jobs_panel(
+            app,
+            frame,
+            chunks[2],
+            theme,
+            pending_focused,
+            PersonalPanel::Pending,
+        );
     }
 }
 
@@ -332,8 +360,11 @@ fn render_fairshare_tree(app: &App, frame: &mut Frame, area: Rect, theme: &Theme
 
     let selected_idx = app.personal_view.fairshare_state.selected;
     let available_height = inner.height.saturating_sub(1) as usize;
-    let scroll_offset =
-        calculate_scroll_offset(selected_idx, available_height, app.data.fairshare_tree.len());
+    let scroll_offset = calculate_scroll_offset(
+        selected_idx,
+        available_height,
+        app.data.fairshare_tree.len(),
+    );
 
     // Create rows from flattened fairshare tree
     let rows: Vec<Row> = app

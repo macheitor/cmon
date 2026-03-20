@@ -39,7 +39,10 @@ fn build_job_header_section<'a>(job: &'a TuiJobInfo, theme: &Theme) -> Vec<Line<
             Span::raw(job.user_name.as_str()),
             Span::raw("    "),
             Span::styled("Account: ", Style::default().bold()),
-            Span::styled(job.account.as_str(), Style::default().fg(theme.account_highlight)),
+            Span::styled(
+                job.account.as_str(),
+                Style::default().fg(theme.account_highlight),
+            ),
         ]),
         Line::from(vec![
             Span::styled("  Partition:   ", Style::default().bold()),
@@ -219,7 +222,10 @@ fn build_extras_section(job: &TuiJobInfo, theme: &Theme) -> Vec<Line<'static>> {
     if !job.dependency.is_empty() {
         lines.push(Line::from(""));
         lines.push(section_header("Dependencies", theme));
-        lines.push(detail_row("Depends on:  ", &truncate_string(&job.dependency, 55)));
+        lines.push(detail_row(
+            "Depends on:  ",
+            &truncate_string(&job.dependency, 55),
+        ));
     }
 
     // Array job info
@@ -441,19 +447,13 @@ pub fn render_filter_overlay(app: &App, frame: &mut Frame, area: Rect, theme: &T
         frame.render_widget(para, inner);
 
         // Show cursor on first line
-        frame.set_cursor_position((
-            inner.x + prefix.len() as u16 + cursor_pos as u16,
-            inner.y,
-        ));
+        frame.set_cursor_position((inner.x + prefix.len() as u16 + cursor_pos as u16, inner.y));
     } else {
         let para = Paragraph::new(input_text).style(Style::default().fg(theme.fg));
         frame.render_widget(para, inner);
 
         // Show cursor
-        frame.set_cursor_position((
-            inner.x + prefix.len() as u16 + cursor_pos as u16,
-            inner.y,
-        ));
+        frame.set_cursor_position((inner.x + prefix.len() as u16 + cursor_pos as u16, inner.y));
     }
 }
 
@@ -530,10 +530,7 @@ pub fn render_confirm_dialog(app: &App, frame: &mut Frame, area: Rect, theme: &T
         Line::from(""),
         Line::from(vec![
             Span::raw("  Press "),
-            Span::styled(
-                "[y/Enter]",
-                Style::default().fg(theme.progress_warn).bold(),
-            ),
+            Span::styled("[y/Enter]", Style::default().fg(theme.progress_warn).bold()),
             Span::raw(" to confirm, "),
             Span::styled("[n/Esc]", Style::default().fg(theme.border).bold()),
             Span::raw(" to cancel"),
@@ -605,7 +602,12 @@ pub fn render_sort_menu(app: &App, frame: &mut Frame, area: Rect, theme: &Theme)
 }
 
 /// Render clipboard feedback toast
-pub fn render_clipboard_toast(feedback: &ClipboardFeedback, frame: &mut Frame, area: Rect, theme: &Theme) {
+pub fn render_clipboard_toast(
+    feedback: &ClipboardFeedback,
+    frame: &mut Frame,
+    area: Rect,
+    theme: &Theme,
+) {
     // Position toast at bottom-right
     let toast_width = (feedback.message.len() + 4).min(40) as u16;
     let toast_area = Rect {

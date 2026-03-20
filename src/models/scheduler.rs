@@ -125,9 +125,7 @@ impl SchedulerStats {
     #[must_use]
     pub fn is_healthy(&self) -> Option<bool> {
         match self {
-            SchedulerStats::Available { cycles, .. } => {
-                cycles.mean_us.map(|us| us < 5_000_000)
-            }
+            SchedulerStats::Available { cycles, .. } => cycles.mean_us.map(|us| us < 5_000_000),
             SchedulerStats::Unavailable { .. } => None,
         }
     }

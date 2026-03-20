@@ -92,4 +92,3 @@ pub fn detail_row(label: &str, value: &str) -> Line<'static> {
         Span::raw(value.to_string()),
     ])
 }
-
