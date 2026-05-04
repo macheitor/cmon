@@ -300,8 +300,8 @@ pub struct PartitionStatus {
     pub mixed_nodes: u32,
     pub total_cpus: u32,
     pub allocated_cpus: u32,
-    pub total_memory_gb: f64,
-    pub allocated_memory_gb: f64,
+    pub total_memory_mb: u64,
+    pub allocated_memory_mb: u64,
     pub total_gpus: u32,
     pub allocated_gpus: u32,
     pub gpu_type: Option<String>,
@@ -321,11 +321,7 @@ impl PartitionStatus {
 
     #[must_use]
     pub fn memory_utilization(&self) -> f64 {
-        if self.total_memory_gb < 0.01 {
-            0.0
-        } else {
-            self.allocated_memory_gb / self.total_memory_gb * 100.0
-        }
+        crate::formatting::utilization_percent(self.allocated_memory_mb, self.total_memory_mb)
     }
 
     #[must_use]

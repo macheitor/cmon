@@ -1,6 +1,6 @@
 //! Display and formatting functions for cluster information
 
-use crate::formatting::{format_bytes, format_bytes_mb, truncate_path, truncate_string};
+use crate::formatting::{format_bytes, format_bytes_mb, format_memory, truncate_path, truncate_string, utilization_percent};
 use crate::models::{
     ClusterStatus, JobHistoryInfo, JobInfo, NodeInfo, PersonalSummary, format_duration_seconds,
 };
@@ -201,16 +201,9 @@ pub fn format_cpu_usage(node: &NodeInfo) -> String {
 
 /// Format memory usage with coloring
 pub fn format_memory_usage(node: &NodeInfo) -> String {
-    let total = node.memory_total();
-    let allocated = node.memory.allocated;
+    let usage = format_memory(node.memory_allocated(), node.memory_total());
+    let utilization = node.memory_utilization();
 
-    let usage = format!("{}/{}", format_bytes_mb(allocated), format_bytes_mb(total));
-
-    let utilization = if total == 0 {
-        0.0
-    } else {
-        (allocated as f64 / total as f64) * 100.0
-    };
     if utilization < 10.0 {
         usage.green().to_string()
     } else if utilization > 80.0 {
@@ -628,12 +621,8 @@ fn format_partition_stats(status: &ClusterStatus, partition_order: &[String]) ->
         };
 
         let total_mem: u64 = nodes.iter().map(|n| n.memory_total()).sum();
-        let allocated_mem: u64 = nodes.iter().map(|n| n.memory.allocated).sum();
-        let mem_util = if total_mem > 0 {
-            (allocated_mem as f64 / total_mem as f64) * 100.0
-        } else {
-            0.0
-        };
+        let allocated_mem: u64 = nodes.iter().map(|n| n.memory_allocated()).sum();
+        let mem_util = utilization_percent(allocated_mem, total_mem);
 
         // Use partition name as-is from the cluster (preserve original casing)
         let header = format!("  {} ({} nodes):", partition_name.bold(), node_count);
@@ -648,11 +637,10 @@ fn format_partition_stats(status: &ClusterStatus, partition_order: &[String]) ->
 
         let mem_bar = create_bar(mem_util);
         let mem_line = format!(
-            "    Memory:  {}   {:.0}% ({}/{} GB)",
+            "    Memory:  {}   {:.0}% ({})",
             mem_bar,
             mem_util,
-            format_bytes_mb(allocated_mem),
-            format_bytes_mb(total_mem)
+            format_memory(allocated_mem, total_mem)
         );
         output.push_str(&format!("{}\n", pad_line(&mem_line)));
 

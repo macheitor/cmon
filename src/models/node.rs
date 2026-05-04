@@ -268,14 +268,13 @@ impl NodeInfo {
     }
 
     #[must_use]
+    pub fn memory_allocated(&self) -> u64 {
+        self.memory.allocated
+    }
+
+    #[must_use]
     pub fn memory_utilization(&self) -> f64 {
-        if self.memory.minimum == 0 {
-            0.0
-        } else {
-            let free = self.memory.free.minimum.number();
-            let used = self.memory.minimum.saturating_sub(free);
-            (used as f64 / self.memory.minimum as f64) * 100.0
-        }
+        crate::formatting::utilization_percent(self.memory.allocated, self.memory.minimum)
     }
 
     /// Parse GPU information from GRES string.

@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use ratatui::prelude::*;
 use ratatui::widgets::{Block, Borders, Cell, Paragraph, Row, Table};
 
-use crate::formatting::{format_bytes_mb, truncate_string};
+use crate::formatting::{format_memory, truncate_string};
 use crate::models::NodeInfo;
 use crate::slurm::shorten_node_name;
 use crate::tui::app::{App, NodesViewMode};
@@ -280,11 +280,7 @@ fn render_node_detail_footer(app: &App, frame: &mut Frame, area: Rect, theme: &T
             Span::raw(format!("{}/{}", node.cpus.allocated, node.cpus.total)),
             Span::raw(" | "),
             Span::styled("Mem: ", Style::default().bold()),
-            Span::raw(format!(
-                "{}/{}",
-                format_bytes_mb(node.memory.allocated),
-                format_bytes_mb(node.memory.minimum)
-            )),
+            Span::raw(format_memory(node.memory.allocated, node.memory.minimum)),
             if gpu_info.total > 0 {
                 Span::raw(format!(
                     " | GPUs: {}/{} {}",
@@ -337,11 +333,7 @@ fn node_to_row<'a>(
 
     let partition = node.partition.name.as_deref().unwrap_or("");
     let cpu_info = format!("{}/{}", node.cpus.allocated, node.cpus.total);
-    let mem_info = format!(
-        "{}/{}",
-        format_bytes_mb(node.memory.allocated),
-        format_bytes_mb(node.memory.minimum)
-    );
+    let mem_info = format_memory(node.memory.allocated, node.memory.minimum);
 
     let gpu = node.gpu_info();
     let gpu_cell = if gpu.total > 0 || gpu.has_mig() {

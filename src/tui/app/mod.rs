@@ -1224,19 +1224,9 @@ fn compute_partition_from_nodes(name: &str, nodes: &[&NodeInfo]) -> PartitionSta
     let total_cpus: u32 = nodes.iter().map(|n| n.cpus.total).sum();
     let allocated_cpus: u32 = nodes.iter().map(|n| n.cpus.allocated).sum();
 
-    // Memory stats (convert from MB to GB)
-    let total_memory_gb: f64 = nodes
-        .iter()
-        .map(|n| n.memory_total() as f64 / 1024.0) // MB to GB
-        .sum();
-    let allocated_memory_gb: f64 = nodes
-        .iter()
-        .map(|n| {
-            let total = n.memory_total() as f64;
-            let free = n.memory_free() as f64;
-            (total - free) / 1024.0 // Used memory in GB
-        })
-        .sum();
+    // Memory stats (in MB, Slurm's native unit)
+    let total_memory_mb: u64 = nodes.iter().map(|n| n.memory_total()).sum();
+    let allocated_memory_mb: u64 = nodes.iter().map(|n| n.memory_allocated()).sum();
 
     // GPU stats
     let mut total_gpus: u32 = 0;
@@ -1263,8 +1253,8 @@ fn compute_partition_from_nodes(name: &str, nodes: &[&NodeInfo]) -> PartitionSta
         mixed_nodes,
         total_cpus,
         allocated_cpus,
-        total_memory_gb,
-        allocated_memory_gb,
+        total_memory_mb,
+        allocated_memory_mb,
         total_gpus,
         allocated_gpus,
         gpu_type,
