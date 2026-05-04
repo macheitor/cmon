@@ -1,6 +1,6 @@
 //! Display and formatting functions for cluster information
 
-use crate::formatting::{format_bytes, format_bytes_mb, format_memory, truncate_path, truncate_string, utilization_percent};
+use crate::formatting::{format_bytes, format_memory, truncate_path, truncate_string, utilization_percent};
 use crate::models::{
     ClusterStatus, JobHistoryInfo, JobInfo, NodeInfo, PersonalSummary, format_duration_seconds,
 };

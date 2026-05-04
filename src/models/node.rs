@@ -263,11 +263,6 @@ impl NodeInfo {
     }
 
     #[must_use]
-    pub fn memory_free(&self) -> u64 {
-        self.memory.free.minimum.number()
-    }
-
-    #[must_use]
     pub fn memory_allocated(&self) -> u64 {
         self.memory.allocated
     }
