@@ -202,12 +202,15 @@ pub fn format_cpu_usage(node: &NodeInfo) -> String {
 /// Format memory usage with coloring
 pub fn format_memory_usage(node: &NodeInfo) -> String {
     let total = node.memory_total();
-    let free = node.memory_free();
-    let used = total.saturating_sub(free);
+    let allocated = node.memory.allocated;
 
-    let usage = format!("{}/{}", format_bytes_mb(used), format_bytes_mb(total));
+    let usage = format!("{}/{}", format_bytes_mb(allocated), format_bytes_mb(total));
 
-    let utilization = node.memory_utilization();
+    let utilization = if total == 0 {
+        0.0
+    } else {
+        (allocated as f64 / total as f64) * 100.0
+    };
     if utilization < 10.0 {
         usage.green().to_string()
     } else if utilization > 80.0 {
