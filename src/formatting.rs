@@ -213,6 +213,33 @@ pub fn format_bytes(bytes: u64) -> String {
     }
 }
 
+/// Format memory as "allocated/total" with auto-scaled units.
+///
+/// Both inputs are in megabytes (Slurm's native unit).
+///
+/// # Examples
+/// ```
+/// use cmon::formatting::format_memory;
+/// assert_eq!(format_memory(0, 1572864), "0M/1.5T");
+/// assert_eq!(format_memory(512, 1024), "512M/1.0G");
+/// ```
+#[must_use]
+pub fn format_memory(allocated_mb: u64, total_mb: u64) -> String {
+    format!("{}/{}", format_bytes_mb(allocated_mb), format_bytes_mb(total_mb))
+}
+
+/// Compute utilization as a percentage from allocated and total values.
+///
+/// Returns 0.0 if total is zero to avoid division by zero.
+#[must_use]
+pub fn utilization_percent(allocated: u64, total: u64) -> f64 {
+    if total == 0 {
+        0.0
+    } else {
+        allocated as f64 / total as f64 * 100.0
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

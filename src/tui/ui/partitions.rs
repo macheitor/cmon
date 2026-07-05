@@ -5,6 +5,7 @@
 use ratatui::prelude::*;
 use ratatui::widgets::{Block, Borders, Paragraph};
 
+use crate::formatting::format_memory;
 use crate::tui::app::{App, PartitionStatus};
 use crate::tui::theme::Theme;
 
@@ -125,11 +126,7 @@ fn render_partition_card(
         mem_bar,
         Span::raw(format!(" {:>5.1}%", mem_util)),
         Span::styled(
-            format!(
-                "  {:.0}/{:.0}T",
-                partition.allocated_memory_gb / 1024.0,
-                partition.total_memory_gb / 1024.0
-            ),
+            format!("  {}", format_memory(partition.allocated_memory_mb, partition.total_memory_mb)),
             Style::default().fg(theme.border),
         ),
     ]));
