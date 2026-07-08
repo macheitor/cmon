@@ -1,8 +1,8 @@
 //! Display and formatting functions for cluster information
 
 use crate::formatting::{
-    eta_long_display, eta_short_display, format_bytes, format_memory, truncate_path,
-    truncate_string, utilization_percent, wrap_text,
+    eta_long_display, eta_rank_display, eta_scheduled_display, format_bytes, format_memory,
+    truncate_path, truncate_string, utilization_percent, wrap_text,
 };
 use crate::models::{
     ClusterStatus, EtaEstimate, JobHistoryInfo, JobInfo, NodeInfo, PersonalSummary,
@@ -505,14 +505,17 @@ struct PendingJobRow {
     #[tabled(rename = "Reason")]
     reason: String,
 
+    #[tabled(rename = "Queue Rank")]
+    rank: String,
+
     #[tabled(rename = "Est. Start")]
     est_start: String,
 }
 
-/// Format a table of pending jobs with an "Est. Start" column, populated from
-/// `etas` (see [`crate::slurm::SlurmInterface::get_personal_etas`]).
+/// Format a table of pending jobs with "Queue Rank" and "Est. Start" columns,
+/// populated from `etas` (see [`crate::slurm::SlurmInterface::get_personal_etas`]).
 ///
-/// Jobs with no entry in `etas` show "N/A".
+/// Jobs with no entry in `etas` show "N/A" in both columns.
 pub fn format_pending_jobs(jobs: &[JobInfo], etas: &HashMap<u64, EtaEstimate>) -> String {
     let pending: Vec<&JobInfo> = jobs.iter().filter(|j| j.is_pending()).collect();
 
@@ -522,15 +525,20 @@ pub fn format_pending_jobs(jobs: &[JobInfo], etas: &HashMap<u64, EtaEstimate>) -
 
     let rows: Vec<PendingJobRow> = pending
         .iter()
-        .map(|job| PendingJobRow {
-            job_id: job.job_id.to_string(),
-            name: truncate_string(&job.name, 30),
-            partition: job.partition.clone(),
-            reason: format_state_reason(job),
-            est_start: etas
-                .get(&job.job_id)
-                .map(eta_short_display)
-                .unwrap_or_else(|| "N/A".to_string()),
+        .map(|job| {
+            let eta = etas.get(&job.job_id);
+            PendingJobRow {
+                job_id: job.job_id.to_string(),
+                name: truncate_string(&job.name, 30),
+                partition: job.partition.clone(),
+                reason: format_state_reason(job),
+                rank: eta
+                    .map(eta_rank_display)
+                    .unwrap_or_else(|| "N/A".to_string()),
+                est_start: eta
+                    .map(eta_scheduled_display)
+                    .unwrap_or_else(|| "N/A".to_string()),
+            }
         })
         .collect();
 

@@ -305,6 +305,7 @@ pub fn format_relative_eta(target: chrono::DateTime<chrono::Utc>) -> String {
 /// Format an [`crate::models::EtaEstimate`] as a short table-column string.
 ///
 /// Prefers Slurm's backfill estimate; falls back to priority rank, then "N/A".
+/// Used where a single combined column is shown (e.g. the TUI Personal view).
 #[must_use]
 pub fn eta_short_display(eta: &crate::models::EtaEstimate) -> String {
     if let Some(dt) = eta.scheduled {
@@ -314,6 +315,28 @@ pub fn eta_short_display(eta: &crate::models::EtaEstimate) -> String {
     } else {
         "N/A".to_string()
     }
+}
+
+/// Format just the backfill scheduled-start portion of an [`crate::models::EtaEstimate`].
+///
+/// Returns "-" if Slurm has no backfill estimate. Used where the priority rank
+/// is already shown in its own column, so the two aren't conflated.
+#[must_use]
+pub fn eta_scheduled_display(eta: &crate::models::EtaEstimate) -> String {
+    eta.scheduled
+        .map(format_relative_eta)
+        .unwrap_or_else(|| "-".to_string())
+}
+
+/// Format just the queue-position portion of an [`crate::models::EtaEstimate`].
+///
+/// Returns "-" if no queue position could be determined.
+#[must_use]
+pub fn eta_rank_display(eta: &crate::models::EtaEstimate) -> String {
+    eta.queue_position
+        .as_ref()
+        .map(|pos| format!("#{}/{}", pos.rank, pos.total_pending))
+        .unwrap_or_else(|| "-".to_string())
 }
 
 /// Format an [`crate::models::EtaEstimate`] as a detailed, multi-line explanation.
