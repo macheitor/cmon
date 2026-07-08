@@ -934,13 +934,17 @@ impl SlurmInterface {
     ///
     /// Returns `None` for unset/unknown values or values that fail to parse.
     fn parse_squeue_start_time(raw: &str) -> Option<i64> {
+        use chrono::TimeZone;
+
         let raw = raw.trim();
         if raw.is_empty() || raw == "N/A" || raw == "Unknown" {
             return None;
         }
+        // squeue's %S prints in the local (system) timezone, not UTC.
         chrono::NaiveDateTime::parse_from_str(raw, "%Y-%m-%dT%H:%M:%S")
             .ok()
-            .map(|dt| dt.and_utc().timestamp())
+            .and_then(|naive| chrono::Local.from_local_datetime(&naive).single())
+            .map(|dt| dt.timestamp())
     }
 
     /// Get estimated start time for a pending job using squeue --start
@@ -1352,6 +1356,31 @@ pub fn shorten_node_list(node_list: &str, prefix: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_parse_squeue_start_time_interprets_as_local_not_utc() {
+        use chrono::TimeZone;
+
+        let raw = "2026-07-09T00:32:27";
+        let ts = SlurmInterface::parse_squeue_start_time(raw).unwrap();
+
+        // The parsed timestamp must correspond to the given wall-clock time in the
+        // *local* timezone, not UTC - squeue's %S format has no timezone info and
+        // reports local time. A regression here previously double-applied the
+        // local offset (once by mislabeling the naive time as UTC, again when
+        // converting back to Local for display), corrupting both the displayed
+        // time and the "time remaining" countdown.
+        let naive = chrono::NaiveDateTime::parse_from_str(raw, "%Y-%m-%dT%H:%M:%S").unwrap();
+        let expected = chrono::Local.from_local_datetime(&naive).unwrap();
+        assert_eq!(ts, expected.timestamp());
+    }
+
+    #[test]
+    fn test_parse_squeue_start_time_unknown_values() {
+        assert_eq!(SlurmInterface::parse_squeue_start_time(""), None);
+        assert_eq!(SlurmInterface::parse_squeue_start_time("N/A"), None);
+        assert_eq!(SlurmInterface::parse_squeue_start_time("Unknown"), None);
+    }
 
     #[test]
     fn test_slurm_version_from_str_standard() {
