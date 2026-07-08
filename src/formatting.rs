@@ -52,6 +52,50 @@ pub fn truncate_string(s: &str, max_len: usize) -> String {
     }
 }
 
+/// Wrap text to a maximum line width, breaking on word boundaries.
+///
+/// A single word longer than `max_width` is placed on its own line unbroken
+/// (never split mid-word). Used for free-form text inside fixed-width boxes.
+///
+/// # Examples
+/// ```
+/// use cmon::formatting::wrap_text;
+/// assert_eq!(wrap_text("one two three", 7), vec!["one two", "three"]);
+/// assert_eq!(wrap_text("short", 20), vec!["short"]);
+/// ```
+#[must_use]
+pub fn wrap_text(text: &str, max_width: usize) -> Vec<String> {
+    let mut lines = Vec::new();
+    let mut current = String::new();
+
+    for word in text.split_whitespace() {
+        let candidate_len = if current.is_empty() {
+            word.chars().count()
+        } else {
+            current.chars().count() + 1 + word.chars().count()
+        };
+
+        if candidate_len > max_width && !current.is_empty() {
+            lines.push(std::mem::take(&mut current));
+        }
+
+        if !current.is_empty() {
+            current.push(' ');
+        }
+        current.push_str(word);
+    }
+
+    if !current.is_empty() {
+        lines.push(current);
+    }
+
+    if lines.is_empty() {
+        lines.push(String::new());
+    }
+
+    lines
+}
+
 /// Truncate a path, keeping the end visible (opposite of truncate_string).
 ///
 /// Useful for file paths where the filename is more important than the directory prefix.
@@ -291,8 +335,12 @@ pub fn eta_long_display(eta: &crate::models::EtaEstimate) -> String {
 
     if let Some(pos) = &eta.queue_position {
         lines.push(format!(
-            "Queue position: #{} of {} pending jobs in partition '{}' (currently {:.0}% CPU utilized)",
-            pos.rank, pos.total_pending, pos.partition, pos.partition_cpu_utilization
+            "Queue position: #{} of {} pending jobs in partition '{}'",
+            pos.rank, pos.total_pending, pos.partition
+        ));
+        lines.push(format!(
+            "Partition Utilization: {:.0}%",
+            pos.partition_cpu_utilization
         ));
     }
 
