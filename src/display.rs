@@ -2,7 +2,7 @@
 
 use crate::formatting::{
     eta_long_display, eta_short_display, format_bytes, format_memory, truncate_path,
-    truncate_string, utilization_percent,
+    truncate_string, utilization_percent, wrap_text,
 };
 use crate::models::{
     ClusterStatus, EtaEstimate, JobHistoryInfo, JobInfo, NodeInfo, PersonalSummary,
@@ -470,7 +470,9 @@ pub fn format_eta(job: &JobInfo, eta: &EtaEstimate) -> String {
     output.push_str(&format!("{}\n", box_empty().blue()));
 
     for line in eta_long_display(eta).lines() {
-        output.push_str(&format!("{}\n", pad_line(&format!("  {}", line))));
+        for wrapped in wrap_text(line, BOX_WIDTH - 2) {
+            output.push_str(&format!("{}\n", pad_line(&format!("  {}", wrapped))));
+        }
     }
 
     output.push_str(&format!("{}\n", box_empty().blue()));
