@@ -1673,6 +1673,7 @@ fn pad_line_colored(content: &str, color: BoxColor) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::formatting::format_bytes_mb;
 
     #[test]
     fn test_format_bytes_mb() {
