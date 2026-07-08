@@ -225,7 +225,11 @@ pub fn format_bytes(bytes: u64) -> String {
 /// ```
 #[must_use]
 pub fn format_memory(allocated_mb: u64, total_mb: u64) -> String {
-    format!("{}/{}", format_bytes_mb(allocated_mb), format_bytes_mb(total_mb))
+    format!(
+        "{}/{}",
+        format_bytes_mb(allocated_mb),
+        format_bytes_mb(total_mb)
+    )
 }
 
 /// Compute utilization as a percentage from allocated and total values.
@@ -237,6 +241,65 @@ pub fn utilization_percent(allocated: u64, total: u64) -> f64 {
         0.0
     } else {
         allocated as f64 / total as f64 * 100.0
+    }
+}
+
+/// Format a target time as a short relative estimate (e.g. "soon", "~2h", "~3d").
+///
+/// Used for compact table columns. Returns "soon" once the target time has passed
+/// (the backfill estimate is stale but the job should start imminently).
+#[must_use]
+pub fn format_relative_eta(target: chrono::DateTime<chrono::Utc>) -> String {
+    let seconds = (target - chrono::Utc::now()).num_seconds();
+    if seconds <= 0 {
+        "soon".to_string()
+    } else {
+        format!("~{}", format_duration_human(seconds as u64))
+    }
+}
+
+/// Format an [`crate::models::EtaEstimate`] as a short table-column string.
+///
+/// Prefers Slurm's backfill estimate; falls back to priority rank, then "N/A".
+#[must_use]
+pub fn eta_short_display(eta: &crate::models::EtaEstimate) -> String {
+    if let Some(dt) = eta.scheduled {
+        format_relative_eta(dt)
+    } else if let Some(pos) = &eta.queue_position {
+        format!("#{}/{}", pos.rank, pos.total_pending)
+    } else {
+        "N/A".to_string()
+    }
+}
+
+/// Format an [`crate::models::EtaEstimate`] as a detailed, multi-line explanation.
+///
+/// Shows the backfill estimate and the priority rank together whenever both
+/// are available, since they answer different questions (when vs. how many
+/// jobs are ahead of you).
+#[must_use]
+pub fn eta_long_display(eta: &crate::models::EtaEstimate) -> String {
+    let mut lines = Vec::new();
+
+    if let Some(dt) = eta.scheduled {
+        lines.push(format!(
+            "Estimated start: {} ({})",
+            dt.with_timezone(&chrono::Local).format("%Y-%m-%d %H:%M:%S"),
+            format_relative_eta(dt)
+        ));
+    }
+
+    if let Some(pos) = &eta.queue_position {
+        lines.push(format!(
+            "Queue position: #{} of {} pending jobs in partition '{}' (currently {:.0}% CPU utilized)",
+            pos.rank, pos.total_pending, pos.partition, pos.partition_cpu_utilization
+        ));
+    }
+
+    if lines.is_empty() {
+        "Unable to determine an estimated start time or queue position".to_string()
+    } else {
+        lines.join("\n")
     }
 }
 

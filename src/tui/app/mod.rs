@@ -736,6 +736,10 @@ impl App {
                 self.data.scheduler_stats = Some(stats);
                 EventResult::Continue
             }
+            DataEvent::PersonalEtaUpdated(etas) => {
+                self.data.personal_etas = etas;
+                EventResult::Continue
+            }
             DataEvent::FetchError { source, error } => {
                 self.feedback.set_error(format!("{}: {}", source, error));
                 EventResult::Continue
