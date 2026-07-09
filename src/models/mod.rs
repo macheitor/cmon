@@ -376,7 +376,7 @@ mod tests {
         assert!(remaining.is_some());
         let remaining = remaining.unwrap();
         // Should have ~60 minutes remaining (allowing for test execution time)
-        assert!(remaining >= 58 && remaining <= 62);
+        assert!((58..=62).contains(&remaining));
     }
 
     #[test]

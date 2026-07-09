@@ -652,7 +652,7 @@ fn handle_history_command(
     }
 
     // Sort by job_id descending (most recent first)
-    jobs.sort_by(|a, b| b.job_id.cmp(&a.job_id));
+    jobs.sort_by_key(|j| std::cmp::Reverse(j.job_id));
 
     // Limit results
     jobs.truncate(limit);

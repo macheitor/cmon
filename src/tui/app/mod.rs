@@ -921,7 +921,7 @@ impl App {
 
         // Then add any remaining partitions alphabetically (case-insensitive sort)
         let mut remaining: Vec<_> = partition_map.into_iter().collect();
-        remaining.sort_by(|a, b| a.0.to_lowercase().cmp(&b.0.to_lowercase()));
+        remaining.sort_by_key(|a| a.0.to_lowercase());
         for (name, nodes) in remaining {
             stats.push(compute_partition_from_nodes(&name, &nodes));
         }

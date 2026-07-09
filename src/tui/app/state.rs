@@ -754,8 +754,10 @@ mod tests {
 
     #[test]
     fn test_list_state_navigation() {
-        let mut state = ListState::default();
-        state.visible_count = 10;
+        let mut state = ListState {
+            visible_count: 10,
+            ..Default::default()
+        };
 
         state.move_down(5);
         assert_eq!(state.selected, 1);
